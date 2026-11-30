@@ -22,8 +22,6 @@ def health():
 # Create all tables defined in the models script
 models.Base.metadata.create_all(bind=engine)
 
-# Politics, Health, Sport and Tech
-
 db = SessionLocal()
 
 try:    
