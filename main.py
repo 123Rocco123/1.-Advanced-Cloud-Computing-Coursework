@@ -1,4 +1,6 @@
 import models
+
+from routers import auth, profile, posts
 # Import FastAPI, the framework we use to build the API.
 from fastapi import FastAPI
 from database import SessionLocal, engine
@@ -6,6 +8,17 @@ from database import SessionLocal, engine
 # Create the FastAPI application object.
 # Uvicorn will run this object.
 app = FastAPI()
+# Create all tables defined in the models script
+models.Base.metadata.create_all(bind=engine)
+
+# All auth routes start with /auth
+    # Specifically: /auth/register & /auth/login
+app.include_router(auth.router, prefix="/auth")
+# 
+app.include_router(posts.router)
+# Inclues the profile endpoint to our app
+    # Specifically: /profile/me
+#app.include_router(profile.router, prefix="/profile")
 
 # This endpoint runs when the browser opens http://127.0.0.1:8000/
 @app.get("/")
@@ -13,14 +26,10 @@ def home():
     # Returning a dictionary sends JSON back to the browser.
     return {"message": "Hello world!"}
 
-
 # This endpoint runs when the browser opens http://127.0.0.1:8000/health
 @app.get("/health")
 def health():
     return {"status" : "ok"}
-
-# Create all tables defined in the models script
-models.Base.metadata.create_all(bind=engine)
 
 db = SessionLocal()
 
@@ -51,7 +60,7 @@ try:
 except Exception as e:
     db.rollback()
 
-    raise e
+    raise
 
 finally:
     # Always close the session when the database work is finished.

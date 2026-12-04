@@ -26,15 +26,14 @@ class BaseUser(BaseModel):
 class UserCreate(BaseUser):
     pass
 
-
 class UserLogin(BaseUser):
     pass
 
 class UserResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id    : int
     email : EmailStr
+
+    model_config = ConfigDict(from_attributes=True)
 
 class TokenResponse(BaseModel):
     access_token : str

@@ -26,17 +26,17 @@ class Post(Base):
 class User(Base):
     __tablename__ = "user"
 
-    id       = Column(Integer, primary_key = True, index = True)
+    id             = Column(Integer, primary_key = True, index = True)
 
-    email    = Column(String, nullable = False, unique = True)
-    password = Column(String, nullable = False)
+    email          = Column(String, nullable = False, unique = True)
+    hashedPassword = Column(String, nullable = False)
 
 # Creates the table used to contain the topics of discussion that the users want to speak about
 class Topic(Base):
     __tablename__ = "topic"
 
     id   = Column(Integer, primary_key = True, index = True)
-    
+
     name = Column(String, nullable = False, unique = True)
 
 # Creates the composite table of posts and topic
