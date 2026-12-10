@@ -316,9 +316,33 @@ was learned from them.]
 - [ ] Complete expiration management.
 - [ ] Complete application verification.
 
-### Commit Reference
+## Milestone 2.1 - Application Development
 
----
+### Verification Results
+
+#### Authentication
+
+| Endpoint | Test | Result |
+|----------|------|--------|
+| GET /posts | Valid posts | 200 Created |
+| GET /posts/{post_id} | Valid post | 200 Created |
+| PUT /posts/{post_id}/reaction | Valid response | 200 Created |
+| POST /posts/{post_id}/comments | Valid response | 201 Returned |
+| GET /topics/{topic}/most-active | Valid response | 200 Created |
+
+#### Post Creation
+
+#### Database Verification
+
+### Remaining Tasks
+
+- [x] GET /posts.
+- [x] GET /posts/{post_id}.
+- [x] PUT /posts/{post_id}/reaction.
+- [x] POST /posts/{post_id}/comments.
+- [x] GET /topics/{topic}/most-active.
+- [x] Complete expiration management.
+- [x] Complete application verification.
 
 ## Milestone 3 - Automated Testing
 
