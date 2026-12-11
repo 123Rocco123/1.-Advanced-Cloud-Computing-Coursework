@@ -55,9 +55,42 @@ python -m pip install -r requirements.txt
 
 ## Running the Application
 
+Run these commands from the project root with the virtual environment active.
+
+### First-time setup
+
+Generate a local JWT signing key. The key is saved in `.env` and reused
+between runs. Running this command again preserves the existing file.
+
 ```bash
+if [ ! -e .env ]; then
+  (umask 077 && python -c 'import secrets; print("JWT_SECRET=" + secrets.token_hex(32))' > .env)
+fi
+```
+
+### Start the API
+
+```bash
+source ./.env
+export JWT_SECRET
 python -m uvicorn main:app --reload
 ```
+
+Open http://localhost:8000/docs to register a user and log in.
+Use the returned access token to call the authenticated endpoints.
+
+### Run the integration tests
+
+From the project root, after completing the first-time setup:
+
+```bash
+source ./.env
+export JWT_SECRET
+python -m pytest -v
+```
+
+The integration tests use FastAPI's `TestClient`, so you can run them
+without starting Uvicorn separately.
 
 ## API Documentation
 
