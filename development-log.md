@@ -331,8 +331,11 @@ was learned from them.]
 | GET /topics/{topic}/most-active | Valid response | 200 Created |
 
 #### Post Creation
-
-#### Database Verification
+- Implemented the GET /posts endpoint
+- Implemented the GET /posts/{post_id} endpoint
+- Implemented the GET /topics/{topic}/most-active endpoint
+- Implemented the PUT /posts/{post_id}/reaction endpoint
+- Implemented the POST /posts/{post_id}/comments endpoint
 
 ### Remaining Tasks
 
