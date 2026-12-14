@@ -58,7 +58,7 @@ def get_client(monkeypatch):
         db.add(Topic(name = "Health"))
         db.add(Topic(name = "Sport"))
         db.add(Topic(name = "Tech"))
-        # Add your topics here
+
         db.commit()
 
     app.dependency_overrides[get_db] = override_get_db
