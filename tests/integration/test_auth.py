@@ -416,6 +416,33 @@ def test_mostActive(get_client):
     assert sport_winner["id"] == sport_post["id"]
     assert sport_winner["comments"] == []
 
+def test_commentOnExpired(get_client, piazza_users):
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=2)
+
+    response = get_client.post(
+        "/posts",
+        json={
+            "body": "Health discussion",
+            "title": "Nestor Health Post",
+            "topics": ["Health"],
+            "expires_at": expires_at.isoformat()
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users['Nestor']['token']}"
+        }
+    )
+
+    assert response.status_code == 201, response.text
+
+    post_id = response.json()["id"]
+
+    # Wait until the post expires
+    time.sleep(3)
+    # Tests that we're not allowed to post comments to a post after its expired
+    response = postComment(get_client, response.json()["id"], piazza_users["Nick"]["token"], comment = "Nick1")
+
+    assert response.status_code == 409
+
 # ------------------------
 # API Functionality Tests
 # ------------------------
@@ -555,6 +582,86 @@ def test_expired_token(get_client):
 # ------------------------
 # Piazza Tests
 # ------------------------
+
+def test_multipleTopics(get_client, piazza_users):
+    response = get_client.post(
+        "/posts",
+        json = {
+            "body": "string",
+            "title": "Two topics in one",
+            "topics": [
+                "Tech", "Politics"
+            ],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users["Olga"]["token"]}"
+        }
+    )
+
+    assert response.status_code == 201
+
+def test_mostActiveWhenExpired(get_client, piazza_users):
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=2)
+
+    response = get_client.post(
+        "/posts",
+        json={
+            "body": "Health discussion",
+            "title": "Nestor Health Post",
+            "topics": ["Health"],
+            "expires_at": expires_at.isoformat()
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users['Nestor']['token']}"
+        }
+    )
+
+    time.sleep(3)
+
+    response = get_client.get(
+        f"/topics/{"Health"}/most-active",
+        headers={"Authorization": f"Bearer {piazza_users['Nestor']['token']}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+def test_mostActiveTie(get_client, piazza_users):
+    get_client.post(
+        "/posts",
+        json={
+            "body": "Health discussion",
+            "title": "Nestor Health Post",
+            "topics": ["Health"],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users['Nestor']['token']}"
+        }
+    )
+
+    get_client.post(
+        "/posts",
+        json={
+            "body": "Health discussion",
+            "title": "Nestor Health Post1",
+            "topics": ["Health"],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users['Nestor']['token']}"
+        }
+    )
+
+    response = get_client.get(
+        f"/topics/{"Health"}/most-active",
+        headers={"Authorization": f"Bearer {piazza_users['Nestor']['token']}"},
+    )
+
+    assert response.status_code == 200
+    # Since the second post is newer, it will be the winner
+    assert response.json()[0]["title"] == "Nestor Health Post1"
 
 def test_olga_expired_token(get_client, piazza_users):
     response = get_client.post(
@@ -697,6 +804,18 @@ def test_nickmary_like_olga_post(get_client, piazza_users):
         headers={"Authorization": f"Bearer {piazza_users['Mary']["token"]}"},
     )
 
+    # Creates a competing tech post that we have to check against to ensure that the Mary Post post is more popular
+    get_client.post(
+        "/posts",
+        json={
+            "body": "comment1",
+            "title": "Mary Post Nothing",
+            "topics": ["Tech"],
+            "expires_at": "2100-12-11T04:57:40.381Z",
+        },
+        headers={"Authorization": f"Bearer {piazza_users['Mary']["token"]}"},
+    )
+
     reactToPost(get_client, response.json()["id"], piazza_users["Nick"]["token"], "like")
     response = reactToPost(get_client, response.json()["id"], piazza_users["Olga"]["token"], "like")
 
@@ -751,7 +870,6 @@ def test_likeNick_dislikeMary(get_client, piazza_users):
 
     for x in response.json()["comments"]:
         assert x["body"] in ["olga1", "olga2", "Nick1", "Nick2"]
-
 
 def test_mary_likesownpost(get_client, piazza_users):
     response = piazzaUserCreatePost(get_client, piazza_users["Mary"]["token"])
@@ -870,7 +988,7 @@ def test_emptySports(get_client, piazza_users):
 
     getResponse = get_client.get(
         f"/posts/",
-        params = {"topics" : "Sports", "status" : "Expired"},
+        params = {"topic" : "Sport", "status" : "Expired"},
         headers = {"Authorization": f"Bearer {piazza_users["Mary"]["token"]}"}
     )
 
