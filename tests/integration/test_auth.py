@@ -802,7 +802,6 @@ def test_nestor_creates_health_post(get_client, piazza_users):
     assert getHealthPost(get_client).json()[0]["comments"][0]["body"] == "Mary comments on health"
 
 def test_mary_reacts_after_expiration(get_client, piazza_users):
-
     expires_at = datetime.now(timezone.utc) + timedelta(seconds=2)
 
     response = get_client.post(
@@ -854,9 +853,24 @@ def test_mary_reacts_after_expiration(get_client, piazza_users):
     assert getResponse.json()["dislikes"] == 0
 
 def test_emptySports(get_client, piazza_users):
+    response = get_client.post(
+        "/posts",
+        json={
+            "body": "expired sport",
+            "title": "Nestor Health Post",
+            "topics": ["Sport"],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users['Nestor']['token']}"
+        }
+    )
+
+    time.sleep(3)
+
     getResponse = get_client.get(
         f"/posts/",
-        params = {"topics" : "Sports"},
+        params = {"topics" : "Sports", "status" : "Expired"},
         headers = {"Authorization": f"Bearer {piazza_users["Mary"]["token"]}"}
     )
 
