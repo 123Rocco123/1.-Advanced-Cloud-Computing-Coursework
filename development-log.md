@@ -330,10 +330,6 @@ was learned from them.]
 | POST /posts/{post_id}/comments | Valid response | 201 Returned |
 | GET /topics/{topic}/most-active | Valid response | 200 Created |
 
-#### Post Creation
-
-#### Database Verification
-
 ### Remaining Tasks
 
 - [x] GET /posts.
@@ -346,16 +342,68 @@ was learned from them.]
 
 ## Milestone 3 - Automated Testing
 
-To be completed.
+### Date
+12 December 2026
+
+### Verification Results
+
+Automated testing included and created according to specifications stipulated in the coursework assignment. 
+
+#### Authentication
+
+Compared against the AC01 - AC20 ensuring that all criterias were met.
+Compared against the suggested unit test specification in the course work assignment page.
+
+All test passed 100% without any errors or issues
+
+#### Difficulties
+
+Persistant debugging issues regarding the formatting of the requests, most prevelant in unittest file.
+
+#### Resources
+
+AI help with understanding issues and diagnosing issues for automated tests.
 
 ---
 
 ## Milestone 4 - Containerization
 
-To be completed.
+### Date
+13 December 2026
+
+### Verification Results
+
+Screenshots taken and included in technical report regarding the creation of the dockerfile and the docker ignore file. 
+
+#### Authentication
+
+Docker successfully uploaded to the Docker Hub and Docker Desktop, and succesfully pulled to the Virtal Machine on Google Cloud.
+
+#### Difficulties
+
+Main issues regarding the basic formatting and seldom used commands
+
+#### Resources
+
+Google for diagnosing and step by step guide on how to dockerise program.
+AI for explaining concepts
 
 ---
 
 ## Milestone 5 - Kubernetes Deployment
 
-To be completed.
+### Date
+13 December 2026
+
+### Verification Results
+
+Screenshots taken and included in technical report regarding the deployment of kubernetes with docker
+
+#### Difficulties
+
+Main issues regarding the basic formatting and seldom used commands
+
+#### Resources
+
+Google for diagnosing and step by step guide on how to dockerise program.
+AI for explaining concepts
