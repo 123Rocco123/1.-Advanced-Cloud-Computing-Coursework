@@ -1,5 +1,4 @@
 import unittest
-from types import SimpleNamespace
 from datetime import datetime, timezone, timedelta
 
 from schemas import ReactionCreate
