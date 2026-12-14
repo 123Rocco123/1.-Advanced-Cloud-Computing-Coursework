@@ -1,22 +1,33 @@
 import os
 import jwt
+import time
+import pytest
 
 from datetime import datetime, timezone, timedelta
 
 from conftest import createTestUser
 
-"""
-│       ├── test_auth.py
-│       ├── test_posts.py
-│       ├── test_reactions.py
-│       ├── test_comments.py
-│       ├── test_topics.py
-│       └── test_persistence.py
-"""
-
 # ---------------------
 # Auxiliary Functions
 # ---------------------
+
+@pytest.fixture
+def piazza_users(get_client):
+    users = {}
+
+    for name in ["Olga", "Nick", "Mary", "Nestor"]:
+        email = f"{name.lower()}@example.com"
+
+        user = createTestUser(get_client, email)
+        token = login(get_client, email=email)
+
+        users[name] = {
+            "id": user["id"],
+            "email": email,
+            "token": token
+        }
+
+    return users
 
 def createPost(get_client, topic = "Politics", body = "String"):
     # Try - Except used in case that we've already created the user
@@ -51,6 +62,21 @@ def createPost(get_client, topic = "Politics", body = "String"):
     assert response.status_code == 201, response.text
     return response.json()
 
+def piazzaUserCreatePost(get_client, token):
+    # Creates the post
+    response = get_client.post(
+        "/posts",
+        json={
+            "body": "body",
+            "title": "string",
+            "topics": ["Tech"],
+            "expires_at": "2100-12-11T04:57:40.381Z",
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    return response
+
 def login(get_client, email = "testemailonly@gmail.com"):
     # 
     login_response = get_client.post(
@@ -63,10 +89,10 @@ def login(get_client, email = "testemailonly@gmail.com"):
 
     return login_response.json()["access_token"]
 
-def postComment(get_client, post_id, token):
+def postComment(get_client, post_id, token, comment = "test comment here"):
     response = get_client.post(
             f"/posts/{post_id}/comments",
-            json = {"body" : "test comment here"},
+            json = {"body" : comment},
             headers = {"Authorization": f"Bearer {token}"}
         )
 
@@ -118,7 +144,7 @@ def test_auth_login(get_client):
     assert isinstance(response.json()["access_token"], str)
     assert isinstance(response.json()["token_type"], str)
 
-def test_posts(get_client):
+def test_posts(get_client, piazza_users):
     # 
     createTestUser(get_client)
     # 
@@ -142,6 +168,67 @@ def test_posts(get_client):
     assert response.json()["body"]   == "string"
     assert response.json()["title"]  == "string"
     assert response.json()["topics"] == ["Politics"]
+
+    # Writes the three tech posts
+    response = get_client.post(
+        "/posts",
+        json = {
+            "body": "string",
+            "title": "Olga",
+            "topics": [
+                "Tech"
+            ],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users["Olga"]["token"]}"
+        }
+    )
+
+    assert response.status_code == 201, response.json()
+    assert response.json()["comments"] == []
+    assert response.json()["likes"]    == 0
+    assert response.json()["dislikes"] == 0
+
+    response = get_client.post(
+        "/posts",
+        json = {
+            "body": "string",
+            "title": "Nick",
+            "topics": [
+                "Tech"
+            ],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users["Nick"]["token"]}"
+        }
+    )
+
+    assert response.status_code == 201, response.json()
+    assert response.json()["comments"] == []
+    assert response.json()["likes"]    == 0
+    assert response.json()["dislikes"] == 0
+
+    response = get_client.post(
+        "/posts",
+        json = {
+            "body": "string",
+            "title": "Mary",
+            "topics": [
+                "Tech"
+            ],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users["Mary"]["token"]}"
+        }
+    )
+
+    assert response.status_code == 201, response.json()
+    assert response.json()["comments"] == []
+    assert response.json()["likes"]    == 0
+    assert response.json()["dislikes"] == 0
 
 def test_get_posts(get_client):
     # 
@@ -464,3 +551,314 @@ def test_expired_token(get_client):
         )
 
     assert response.status_code == 200
+
+# ------------------------
+# Piazza Tests
+# ------------------------
+
+def test_olga_expired_token(get_client, piazza_users):
+    response = get_client.post(
+        "/posts",
+        json = {
+            "body": "string",
+            "title": "Olga",
+            "topics": [
+                "Tech"
+            ],
+            "expires_at": "1900-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users["Olga"]["token"]}"
+        }
+    )
+
+    assert response.status_code == 422
+
+def test_nick_another_tech(get_client, piazza_users):
+    response = get_client.post(
+        "/posts",
+        json = {
+            "body": "string",
+            "title": "Nick Tech 1",
+            "topics": [
+                "Tech"
+            ],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users["Nick"]["token"]}"
+        }
+    )
+
+    assert response.status_code == 201
+
+    response1 = get_client.post(
+        "/posts",
+        json = {
+            "body": "string",
+            "title": "Nick Tech 2",
+            "topics": [
+                "Tech"
+            ],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users["Nick"]["token"]}"
+        }
+    )
+
+    assert response1.status_code == 201
+
+def test_mary_another_tech(get_client, piazza_users):
+    response = get_client.post(
+        "/posts",
+        json = {
+            "body": "string",
+            "title": "Nick Tech 1",
+            "topics": [
+                "Tech"
+            ],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users["Mary"]["token"]}"
+        }
+    )
+
+    assert response.status_code == 201
+
+    response1 = get_client.post(
+        "/posts",
+        json = {
+            "body": "string",
+            "title": "Nick Tech 2",
+            "topics": [
+                "Tech"
+            ],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users["Mary"]["token"]}"
+        }
+    )
+
+    assert response1.status_code == 201
+
+def test_returnTechPosts(get_client, piazza_users):
+    # Creates the posts
+    def create_posts(userToken):
+        response = get_client.post(
+            "/posts",
+            json = {
+                "body": "string",
+                "title": "Mary",
+                "topics": [
+                    "Tech"
+                ],
+                "expires_at": "2100-12-11T04:57:40.381Z"
+            },
+            headers={
+                "Authorization": f"Bearer {userToken}"
+            }
+        )
+
+    for x in list(piazza_users.keys())[:3]:
+        create_posts(piazza_users[x]["token"])
+
+    response = get_client.get(
+        "/posts",
+        params  = {"topic" : "Tech"},
+        headers = {"Authorization": f"Bearer {piazza_users["Olga"]["token"]}"}
+        )
+
+    for post in response.json():
+        assert post["likes"] == 0
+        assert post["dislikes"] == 0
+        assert post["comments"] == []
+        assert post["topics"] == ["Tech"]
+        assert response.status_code == 200
+        assert len(response.json()) == 3
+
+    assert {post["author_id"] for post in response.json()} == {
+        piazza_users[name]["id"]
+        for name in ["Olga", "Nick", "Mary"]
+    }
+
+def test_nickmary_like_olga_post(get_client, piazza_users):
+    # Creates the post
+    response = get_client.post(
+        "/posts",
+        json={
+            "body": "body",
+            "title": "Mary Post",
+            "topics": ["Tech"],
+            "expires_at": "2100-12-11T04:57:40.381Z",
+        },
+        headers={"Authorization": f"Bearer {piazza_users['Mary']["token"]}"},
+    )
+
+    reactToPost(get_client, response.json()["id"], piazza_users["Nick"]["token"], "like")
+    response = reactToPost(get_client, response.json()["id"], piazza_users["Olga"]["token"], "like")
+
+    assert response.json()["likes"] == 2
+
+    # TC20
+    response = get_client.get(
+        f"/topics/Tech/most-active",
+        headers={"Authorization": f"Bearer {piazza_users["Mary"]["token"]}"},
+    )
+    assert response.status_code == 200, response.text
+    posts = response.json()
+
+    assert len(posts)        == 1
+    assert posts[0]["title"] == 'Mary Post'
+
+def test_likeNick_dislikeMary(get_client, piazza_users):
+    # Creates the post
+    response1 = piazzaUserCreatePost(get_client, piazza_users["Nick"]["token"])
+    response2 = piazzaUserCreatePost(get_client, piazza_users["Mary"]["token"])
+
+    # Nestor likes nicks posts and dislikes mary - TC09
+    response1 = reactToPost(get_client, response1.json()["id"], piazza_users["Nestor"]["token"], "like")
+    reactToPost(get_client, response2.json()["id"], piazza_users["Nestor"]["token"], "dislike")
+    # Nick and Olga like Mary’s post - TC08
+    reactToPost(get_client, response2.json()["id"], piazza_users["Nick"]["token"], "like")
+    reactionResponse = reactToPost(get_client, response2.json()["id"], piazza_users["Olga"]["token"], "like")
+
+    assert response1.json()["likes"]    == 1
+    assert response1.json()["dislikes"] == 0
+
+    # TC10
+    assert reactionResponse.json()["likes"]    == 2
+    assert reactionResponse.json()["dislikes"] == 1
+
+    # TC12
+    postComment(get_client, response2.json()["id"], piazza_users["Olga"]["token"], comment = "olga1")
+    postComment(get_client, response2.json()["id"], piazza_users["Olga"]["token"], comment = "olga2")
+    postComment(get_client, response2.json()["id"], piazza_users["Nick"]["token"], comment = "Nick1")
+    postComment(get_client, response2.json()["id"], piazza_users["Nick"]["token"], comment = "Nick1")
+
+    response = get_client.get(
+            f"/posts/{response2.json()["id"]}",
+            headers = {"Authorization": f"Bearer {piazza_users["Olga"]["token"]}"}
+            )
+
+    # Check the comments are correctly associated to the post
+    assert len(response.json()["comments"]) == 4
+    # Check the reactions and comments are there - TC13
+    assert response.json()["likes"]    == 2
+    assert response.json()["dislikes"] == 1
+
+    for x in response.json()["comments"]:
+        assert x["body"] in ["olga1", "olga2", "Nick1", "Nick2"]
+
+
+def test_mary_likesownpost(get_client, piazza_users):
+    response = piazzaUserCreatePost(get_client, piazza_users["Mary"]["token"])
+    response = reactToPost(get_client, response.json()["id"], piazza_users["Mary"]["token"], "like")
+
+    # TC11
+    assert response.status_code == 403
+
+# TC14 15 16
+def test_nestor_creates_health_post(get_client, piazza_users):
+    response = get_client.post(
+        "/posts",
+        json={
+            "body": "Health discussion",
+            "title": "Nestor Health Post",
+            "topics": ["Health"],
+            "expires_at": "2100-12-11T04:57:40.381Z"
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users['Nestor']['token']}"
+        }
+    )
+
+    assert response.status_code == 201, response.text
+
+    def getHealthPost(get_client):
+        returnedHealthCheck = get_client.get(
+            "/posts",
+            params  = {"topic" : "Health"},
+            headers = {"Authorization": f"Bearer {piazza_users["Nestor"]["token"]}"}
+        )
+
+        return returnedHealthCheck
+
+    post = getHealthPost(get_client).json()[0]
+
+    assert post["author_id"] == piazza_users["Nestor"]["id"]
+    assert post["topics"]    == ["Health"]
+    assert post["title"]     == "Nestor Health Post"
+    assert post["likes"]     == 0
+    assert post["dislikes"]  == 0
+    assert post["comments"]  == []
+
+    # TC16
+    maryHealthResponse = postComment(get_client, post["id"], piazza_users["Mary"]["token"], comment = "Mary comments on health")
+
+    assert maryHealthResponse.status_code == 201
+    assert getHealthPost(get_client).json()[0]["comments"][0]["body"] == "Mary comments on health"
+
+def test_mary_reacts_after_expiration(get_client, piazza_users):
+
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=2)
+
+    response = get_client.post(
+        "/posts",
+        json={
+            "body": "Health discussion",
+            "title": "Nestor Health Post",
+            "topics": ["Health"],
+            "expires_at": expires_at.isoformat()
+        },
+        headers={
+            "Authorization": f"Bearer {piazza_users['Nestor']['token']}"
+        }
+    )
+
+    reactToPost(get_client, response.json()["id"], piazza_users["Nick"]["token"], "like")
+    postComment(get_client, response.json()["id"], piazza_users["Olga"]["token"], comment = "olga1")
+    postComment(get_client, response.json()["id"], piazza_users["Nick"]["token"], comment = "Nick1")
+
+    assert response.status_code == 201, response.text
+
+    post_id = response.json()["id"]
+
+    # Wait until the post expires
+    time.sleep(3)
+
+    # Mary attempts to react to the expired post
+    response = reactToPost(
+        get_client,
+        post_id,
+        piazza_users["Mary"]["token"],
+        "like"
+    )
+
+    assert response.status_code == 409, response.text
+
+    # TC18
+    getResponse = get_client.get(
+        f"/posts/{post_id}",
+        headers = {"Authorization": f"Bearer {piazza_users["Mary"]["token"]}"}
+    )
+
+    assert getResponse.status_code == 200
+
+    assert getResponse.json()["comments"][0]["body"] == "olga1"
+    assert getResponse.json()["comments"][1]["body"] == "Nick1"
+
+    assert getResponse.json()["likes"]    == 1
+    assert getResponse.json()["dislikes"] == 0
+
+def test_emptySports(get_client, piazza_users):
+    getResponse = get_client.get(
+        f"/posts/",
+        params = {"topics" : "Sports"},
+        headers = {"Authorization": f"Bearer {piazza_users["Mary"]["token"]}"}
+    )
+
+    assert getResponse.status_code == 200
+    assert getResponse.json() == []
