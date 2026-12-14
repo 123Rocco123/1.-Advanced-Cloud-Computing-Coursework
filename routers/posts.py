@@ -314,18 +314,21 @@ def putReaction(post_id     : int,
         # AKA an invalid post time
         # We ensure that we standardize the post's expiration time
     if returnPostTimezone(post)[1] <= datetime.now(timezone.utc):
-        raise HTTPException(status_code = 422, detail = "Invalid post date")
+        raise HTTPException(status_code = 409, detail = "Invalid post date")
+
+    if post.author == currentUser.id:
+        raise HTTPException(status_code = 403, detail = "Can't react to your same post")
 
     # Since the reaction is meant to be unique per each user, we have to check that they didn't react to the post already
-    exitingReaction = (
+    existingReaction = (
         db.query(Reaction)
         .filter(Reaction.postID == post_id)
         .filter(Reaction.userID == currentUser.id)
         .first()
     )
 
-    if exitingReaction is not None:
-        exitingReaction.reaction = userReaction.value
+    if existingReaction is not None:
+        existingReaction.reaction = userReaction.value
 
     else:
         newReaction  = Reaction(
@@ -368,7 +371,7 @@ def postComment(post_id      : int,
         # AKA an invalid post time
         # We ensure that we standardize the post's expiration time
     if returnPostTimezone(post)[1] <= datetime.now(timezone.utc):
-        raise HTTPException(status_code = 422, detail = "Invalid post date")
+        raise HTTPException(status_code = 409, detail = "Invalid post date")
 
     creationTime = datetime.now(timezone.utc)
 

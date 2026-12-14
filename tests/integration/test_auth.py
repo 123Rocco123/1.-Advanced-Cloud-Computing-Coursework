@@ -46,12 +46,12 @@ def createPost(get_client, topic = "Politics", body = "String"):
     assert response.status_code == 201, response.text
     return response.json()
 
-def login(get_client):
+def login(get_client, email = "testemailonly@gmail.com"):
     # 
     login_response = get_client.post(
         "/auth/login",
         json = {
-            "email": "testemailonly@gmail.com",
+            "email": email,
             "password": "string"
         }
     )
@@ -97,7 +97,7 @@ def test_auth_register(get_client):
     assert isinstance(response.json()["email"], str)
 
 def test_auth_login(get_client):
-    # 
+    # Creates the test user that we use throughout testing
     createTestUser(get_client)
 
     response = get_client.post(
@@ -208,9 +208,14 @@ def test_get_posts_by_id(get_client):
     assert response.json()["author_id"] == 1
 
 def test_get_posts_reaction(get_client):
+    # Creates the second user that we have to login as to autheticate that we can react to other users posts
+        # Ensuring that other users can only react to other people's posts and no their own
+    createTestUser(get_client, "testemail1@gmail.com")
+
     post = createPost(get_client)
     post_id = post["id"]
-    token = login(get_client)
+    # Logs in with the new account account
+    token = login(get_client, email="testemail1@gmail.com")
 
     for value, expected_likes, expected_dislikes in [
         ("like",    1, 0),
@@ -232,6 +237,13 @@ def test_get_posts_reaction(get_client):
     assert response.status_code == 200, response.text
     assert response.json()["likes"] == 0
     assert response.json()["dislikes"] == 1
+
+    # Log in with the default account
+    token = login(get_client)
+
+    # Ensure that the same user can't like their own post
+    response = reactToPost(get_client, post_id, token, value)
+    assert response.status_code == 403
 
 def test_post_posts_comments(get_client):
     # 
@@ -260,10 +272,14 @@ def test_post_posts_comments(get_client):
     testResponse(testPostComment(post_id))
 
 def test_mostActive(get_client):
+    # Creates the second user that we have to login as to autheticate that we can react to other users posts
+        # Ensuring that other users can only react to other people's posts and no their own
+    createTestUser(get_client, "testemail1@gmail.com")
     createPost(get_client, body="Inactive Politics post")
+
     active_post = createPost(get_client, body="Active Politics post")
     sport_post = createPost(get_client, topic="Sport")
-    token = login(get_client)
+    token = login(get_client, email="testemail1@gmail.com")
 
     comment = postComment(get_client, active_post["id"], token)
     assert comment.status_code == 201, comment.text

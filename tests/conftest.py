@@ -74,11 +74,11 @@ def get_client(monkeypatch):
 
 
 # Function used to create a test user for us to login into
-def createTestUser(client):
+def createTestUser(client, email = "testemailonly@gmail.com"):
     response = client.post(
         "/auth/register",
         json = {
-            "email": "testemailonly@gmail.com",
+            "email": email,
             "password": "string"
         }
     )
