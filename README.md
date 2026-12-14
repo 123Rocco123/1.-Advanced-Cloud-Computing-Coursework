@@ -77,10 +77,10 @@ python -m uvicorn main:app --reload
 ## Development Progress
 
 - [x] Milestone 1: Initial project setup
-- [ ] Milestone 2: Application development
-- [ ] Milestone 3: Automated testing
-- [ ] Milestone 4: Containerization
-- [ ] Milestone 5: Kubernetes deployment
+- [x] Milestone 2: Application development
+- [x] Milestone 3: Automated testing
+- [x] Milestone 4: Containerization
+- [x] Milestone 5: Kubernetes deployment
 
 ## Development Log
 
