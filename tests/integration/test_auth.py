@@ -1,3 +1,8 @@
+import os
+import jwt
+
+from datetime import datetime, timezone, timedelta
+
 from conftest import createTestUser
 
 """
@@ -214,6 +219,9 @@ def test_get_posts_reaction(get_client):
 
     post = createPost(get_client)
     post_id = post["id"]
+    # Logs in to the default account
+        # Which would raise a 403 error if reacting to its own post
+    defaultToken = login(get_client)
     # Logs in with the new account account
     token = login(get_client, email="testemail1@gmail.com")
 
@@ -228,6 +236,21 @@ def test_get_posts_reaction(get_client):
         counts = response.json()
         assert counts["likes"] == expected_likes
         assert counts["dislikes"] == expected_dislikes
+
+    # We test that the owner of the post cant react to their own post
+        # And more importantly, they wont change the reaciton values
+    response = reactToPost(get_client, post_id, defaultToken, "like")
+    assert response.status_code        == 403, response.text
+    response = reactToPost(get_client, post_id, defaultToken, "dislike")
+    assert response.status_code        == 403, response.text
+
+    response = get_client.get(
+            f"/posts/{post_id}",
+            headers = {"Authorization": f"Bearer {token}"}
+            )
+
+    assert response.json()["likes"]    == 0
+    assert response.json()["dislikes"] == 1
 
     # Confirm a separate request sees the saved replacement.
     response = get_client.get(
@@ -305,3 +328,139 @@ def test_mostActive(get_client):
     sport_winner = most_active("Sport")
     assert sport_winner["id"] == sport_post["id"]
     assert sport_winner["comments"] == []
+
+# ------------------------
+# API Functionality Tests
+# ------------------------
+
+def test_duplicate_registration(get_client):
+    # Creates the test user that we use throughout testing
+    user = createTestUser(get_client)
+
+    response = get_client.post(
+        "/auth/register",
+        json = {
+            "email": user["email"],
+            "password": "password"
+        }
+    )
+
+    assert response.status_code == 409
+
+def test_wrong_password(get_client):
+    # Creates the test user that we use throughout testing
+    createTestUser(get_client)
+
+    response = get_client.post(
+        "/auth/login",
+        json = {
+            "email": "testemailonly@gmail.com",
+            "password": "wrongPassword"
+        }
+    )
+
+    assert response.status_code == 401
+
+def test_missing_token(get_client):
+    response = get_client.get(
+        "/posts"
+        )
+
+    assert response.status_code == 401
+
+def test_invalid_token(get_client):
+    response = get_client.get(
+        "/posts",
+        headers = {"Authorization": f"Bearer {'hip to be square'}"}
+        )
+
+    assert response.status_code == 401
+
+def test_invalid_status(get_client):
+    createTestUser(get_client)
+    token = login(get_client)
+
+    response = get_client.get(
+        "/posts",
+        params={"status": "Unknown"},
+        headers={"Authorization": f"Bearer {token}"}
+        )
+
+    assert response.status_code == 422
+
+def test_missing_post(get_client):
+    createTestUser(get_client)
+    token = login(get_client)
+
+    response = get_client.get(
+            f"/posts/{30000000000000}",
+            headers = {"Authorization": f"Bearer {token}"}
+            )
+
+    assert response.status_code == 404
+
+def test_empty_comment(get_client):
+    # 
+    createTestUser(get_client)
+    #
+    jsonReturn = createPost(get_client)
+    post_id = jsonReturn["id"]
+    # 
+    token = login(get_client)
+
+    response = get_client.post(
+            f"/posts/{post_id}/comments",
+            json = {"body" : ""},
+            headers = {"Authorization": f"Bearer {token}"}
+        )
+
+    assert response.status_code == 422
+
+def test_invalid_reaction(get_client):
+    createTestUser(get_client)
+    # Logs in with the new account account
+    token = login(get_client)
+    # Contains the post information
+    post = createPost(get_client)
+    post_id = post["id"]
+
+    response = reactToPost(get_client, post_id, token, "Invalid reaction")
+
+    assert response.status_code == 422
+
+def test_expired_token(get_client):
+    user = createTestUser(get_client)
+
+    # Copy the data we want to place inside the token
+    to_encode = {"sub": user["email"]}
+    # Add an expiry time so the token is not valid forever
+    expire = datetime.now(timezone.utc) - timedelta(hours=1)
+    to_encode.update({"exp": expire})
+    # Sign and return the JWT
+        # We use the "environ" function since it will raise an error in case of the JWT not being there
+    token = jwt.encode(to_encode, os.environ["JWT_SECRET"], algorithm = "HS256")
+    
+    login = {"access_token": token, "token_type": "bearer"}
+
+    response = get_client.get(
+        "/posts",
+        headers = {"Authorization": f"Bearer {login['access_token']}"}
+        )
+
+    assert response.status_code == 401
+
+    # Add an expiry time so the token is not valid forever
+    expire = datetime.now(timezone.utc) + timedelta(hours=1)
+    to_encode.update({"exp": expire})
+    # Sign and return the JWT
+        # We use the "environ" function since it will raise an error in case of the JWT not being there
+    token = jwt.encode(to_encode, os.environ["JWT_SECRET"], algorithm = "HS256")
+    
+    login = {"access_token": token, "token_type": "bearer"}
+
+    response = get_client.get(
+        "/posts",
+        headers = {"Authorization": f"Bearer {login['access_token']}"}
+        )
+
+    assert response.status_code == 200
